@@ -1,0 +1,365 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum ProjectStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PricingType {
+  FREE
+  ONE_TIME
+  SUBSCRIPTION
+  FREEMIUM
+}
+
+enum PlanInterval {
+  FREE
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PAST_DUE
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentGateway {
+  FREE
+  RAZORPAY
+  STRIPE
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String
+  role            UserRole  @default(CUSTOMER)
+  emailVerified   DateTime?
+  avatarUrl       String?
+  countryCode     String    @default("IN")
+  preferredLang   String    @default("en")
+  twoFactorSecret String?
+  twoFactorActive Boolean   @default(false)
+  isSuspended     Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions      Session[]
+  orders        Order[]
+  subscriptions Subscription[]
+  downloads     DownloadLog[]
+  favorites     Favorite[]
+  reviews       Review[]
+  auditLogs     AdminAuditLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  userAgent String?
+  ipAddress String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  iconName    String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  projects Project[]
+  products Product[]
+}
+
+model Project {
+  id               String        @id @default(cuid())
+  name             String
+  slug             String        @unique
+  shortDescription String
+  fullDescription  String        @db.Text
+  logoUrl          String?
+  bannerUrl        String?
+  websiteUrl       String?
+  status           ProjectStatus @default(DRAFT)
+  isFeatured       Boolean       @default(false)
+  sortOrder        Int           @default(0)
+  categoryId       String
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  category Category  @relation(fields: [categoryId], references: [id])
+  products Product[]
+
+  @@index([categoryId])
+  @@index([status, isFeatured])
+}
+
+model Product {
+  id                 String        @id @default(cuid())
+  name               String
+  slug               String        @unique
+  shortDescription   String
+  fullDescription    String        @db.Text
+  logoUrl            String?
+  screenshots        String[]      @default([])
+  features           String[]      @default([])
+  systemRequirements String?       @db.Text
+  licenseInfo        String        @default("Personal & Commercial Use License")
+  platform           String        @default("Web / Cross-Platform")
+  version            String        @default("v1.0.0")
+  changelog          String?       @db.Text
+  pricingType        PricingType   @default(FREE)
+  priceInr           Int           @default(0)
+  priceUsd           Int           @default(0)
+  externalUrl        String?
+  privateFileKey     String?
+  fileSizeLabel      String?
+  status             ProjectStatus @default(DRAFT)
+  isFeatured         Boolean       @default(false)
+  downloadCount      Int           @default(0)
+  projectId          String?
+  categoryId         String
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  project      Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  category     Category         @relation(fields: [categoryId], references: [id])
+  versions     ProductVersion[]
+  orderItems   OrderItem[]
+  downloadLogs DownloadLog[]
+  favorites    Favorite[]
+  reviews      Review[]
+
+  @@index([categoryId])
+  @@index([projectId])
+  @@index([status, pricingType])
+}
+
+model ProductVersion {
+  id             String   @id @default(cuid())
+  productId      String
+  versionNumber  String
+  releaseNotes   String?  @db.Text
+  privateFileKey String
+  fileSizeLabel  String?
+  isLatest       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+model Wallpaper {
+  id             String        @id @default(cuid())
+  title          String
+  slug           String        @unique
+  description    String?
+  category       String
+  tags           String[]      @default([])
+  resolution     String        @default("3840x2160")
+  aspectRatio    String        @default("16:9")
+  fileFormat     String        @default("PNG")
+  deviceType     String        @default("DESKTOP")
+  previewUrl     String
+  privateFileKey String
+  fileSizeBytes  Int?
+  isPremium      Boolean       @default(false)
+  isTrending     Boolean       @default(false)
+  isFeatured     Boolean       @default(false)
+  status         ProjectStatus @default(PUBLISHED)
+  downloadCount  Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  downloadLogs DownloadLog[]
+  favorites    Favorite[]
+
+  @@index([status, isPremium])
+  @@index([category, deviceType])
+}
+
+model SubscriptionPlan {
+  id                 String       @id @default(cuid())
+  name               String
+  slug               String       @unique
+  description        String?
+  interval           PlanInterval
+  priceInr           Int          @default(0)
+  priceUsd           Int          @default(0)
+  dailyDownloadLimit Int          @default(5)
+  includesWallpapers Boolean      @default(true)
+  includesProTools   Boolean      @default(false)
+  features           String[]     @default([])
+  razorpayPlanId     String?
+  stripePriceId      String?
+  isActive           Boolean      @default(true)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                    String             @id @default(cuid())
+  userId                String
+  planId                String
+  status                SubscriptionStatus @default(ACTIVE)
+  gateway               PaymentGateway     @default(RAZORPAY)
+  gatewaySubscriptionId String?            @unique
+  currentPeriodStart    DateTime           @default(now())
+  currentPeriodEnd      DateTime
+  cancelAtPeriodEnd     Boolean            @default(false)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  user User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@index([userId, status])
+}
+
+model Coupon {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  discountPercent Int
+  maxUses         Int?
+  usedCount       Int       @default(0)
+  validUntil      DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+}
+
+model Order {
+  id               String         @id @default(cuid())
+  orderNumber      String         @unique
+  userId           String
+  status           OrderStatus    @default(PENDING)
+  gateway          PaymentGateway @default(RAZORPAY)
+  currency         String         @default("INR")
+  subtotalAmount   Int
+  taxAmount        Int            @default(0)
+  discountAmount   Int            @default(0)
+  totalAmount      Int
+  couponCode       String?
+  gatewayOrderId   String?        @unique
+  gatewayPaymentId String?        @unique
+  gatewayEventId   String?        @unique
+  invoiceNumber    String?        @unique
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@index([userId, status])
+}
+
+model OrderItem {
+  id          String @id @default(cuid())
+  orderId     String
+  productId   String
+  productName String
+  unitPrice   Int
+  quantity    Int    @default(1)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+model DownloadLog {
+  id          String   @id @default(cuid())
+  userId      String
+  productId   String?
+  wallpaperId String?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  wallpaper Wallpaper? @relation(fields: [wallpaperId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model Favorite {
+  id          String   @id @default(cuid())
+  userId      String
+  productId   String?
+  wallpaperId String?
+  createdAt   DateTime @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product?   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  wallpaper Wallpaper? @relation(fields: [wallpaperId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@unique([userId, wallpaperId])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  userId     String
+  productId  String
+  rating     Int
+  comment    String?  @db.Text
+  isApproved Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  entityType String
+  entityId   String?
+  details    String?  @db.Text
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, createdAt])
+}

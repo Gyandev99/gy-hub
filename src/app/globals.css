@@ -1,26 +1,80 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-primary: #08090C;
+  --bg-secondary: #111319;
+  --bg-card: #151821;
+  --bg-card-hover: #1B1F2B;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-gold: rgba(245, 196, 81, 0.35);
+  --accent-gold: #F5C451;
+  --accent-gold-hover: #FFD46B;
+  --text-primary: #FFFFFF;
+  --text-secondary: #9CA3AF;
+  --text-muted: #6B7280;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-hub-bg: var(--bg-primary);
+  --color-hub-secondary: var(--bg-secondary);
+  --color-hub-card: var(--bg-card);
+  --color-hub-card-hover: var(--bg-card-hover);
+  --color-hub-gold: var(--accent-gold);
+  --color-hub-gold-hover: var(--accent-gold-hover);
+  --color-hub-text: var(--text-primary);
+  --color-hub-muted: var(--text-secondary);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #08090C;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232836;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #F5C451;
+}
+
+.hub-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.hub-card:hover {
+  background-color: var(--bg-card-hover);
+  border-color: var(--border-gold);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 32px -12px rgba(245, 196, 81, 0.16);
+}
+
+.gold-glow {
+  box-shadow: 0 0 28px -6px rgba(245, 196, 81, 0.35);
 }
