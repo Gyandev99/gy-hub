@@ -7,6 +7,9 @@ export async function POST(request, context) {
   try {
     const { id } = await context.params;
     const user = await getCurrentUser();
+    const body = await request.json().catch(() => ({}));
+    const requestedFormat = String(body?.format || "").toLowerCase();
+    const allowedFormats = ["png", "jpg", "webp"];
 
     if (!user) {
       return NextResponse.json(
@@ -98,9 +101,17 @@ export async function POST(request, context) {
       ? wallpaper.privateFileKey
       : wallpaper.previewUrl;
 
+    const defaultFormat = (wallpaper.fileFormat || "webp").toLowerCase();
+    const finalFormat = allowedFormats.includes(requestedFormat)
+      ? requestedFormat
+      : allowedFormats.includes(defaultFormat)
+        ? defaultFormat
+        : "webp";
+
     return NextResponse.json({
       downloadUrl,
-      filename: `${wallpaper.slug}-${wallpaper.resolution}.${wallpaper.fileFormat.toLowerCase()}`,
+      format: finalFormat,
+      filename: `${wallpaper.slug}-${wallpaper.resolution}.${finalFormat}`,
     });
   } catch (error) {
     console.error("Wallpaper download API error:", error);

@@ -22,6 +22,7 @@ export default function WallpaperGalleryClient({ wallpapers, user, hasProAccess 
   const [tierFilter, setTierFilter] = useState("ALL");
   const [activeWallpaper, setActiveWallpaper] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [selectedFormats, setSelectedFormats] = useState({});
   const [toast, setToast] = useState({ type: "", text: "" });
 
   const categories = useMemo(() => {
@@ -39,13 +40,91 @@ export default function WallpaperGalleryClient({ wallpapers, user, hasProAccess 
     });
   }, [wallpapers, selectedCategory, selectedDevice, tierFilter]);
 
+  function getFormat(wp) {
+    return (selectedFormats[wp.id] || wp.fileFormat || "webp").toLowerCase();
+  }
+
+  function setFormat(wpId, fmt) {
+    setSelectedFormats((prev) => ({ ...prev, [wpId]: fmt }));
+  }
+
+  async function convertAndTriggerDownload(imageUrl, format, filename) {
+    const mimeMap = {
+      png: "image/png",
+      jpg: "image/jpeg",
+      webp: "image/webp",
+    };
+    const mimeType = mimeMap[format] || "image/webp";
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          if (format === "jpg") {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          ctx.drawImage(img, 0, 0);
+
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                const fallback = document.createElement("a");
+                fallback.href = imageUrl;
+                fallback.download = filename;
+                fallback.click();
+                resolve();
+                return;
+              }
+              const blobUrl = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = blobUrl;
+              link.download = filename;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+              resolve();
+            },
+            mimeType,
+            0.95
+          );
+        } catch {
+          const fallback = document.createElement("a");
+          fallback.href = imageUrl;
+          fallback.target = "_blank";
+          fallback.download = filename;
+          fallback.click();
+          resolve();
+        }
+      };
+      img.onerror = () => {
+        const fallback = document.createElement("a");
+        fallback.href = imageUrl;
+        fallback.target = "_blank";
+        fallback.download = filename;
+        fallback.click();
+        resolve();
+      };
+      img.src = imageUrl;
+    });
+  }
+
   async function handleDownload(wp) {
+    const chosenFormat = getFormat(wp);
     setToast({ type: "", text: "" });
     setDownloadingId(wp.id);
 
     try {
       const res = await fetch(`/api/downloads/wallpaper/${wp.id}`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format: chosenFormat }),
       });
       const data = await res.json();
 
@@ -58,18 +137,18 @@ export default function WallpaperGalleryClient({ wallpapers, user, hasProAccess 
         return;
       }
 
-      // Trigger file download or open high-res asset
-      const link = document.createElement("a");
-      link.href = data.downloadUrl;
-      link.target = "_blank";
-      link.download = `${wp.slug}-${wp.resolution}.${wp.fileFormat.toLowerCase()}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const finalFilename =
+        data.filename || `${wp.slug}-${wp.resolution}.${chosenFormat}`;
+
+      await convertAndTriggerDownload(
+        data.downloadUrl,
+        chosenFormat,
+        finalFilename
+      );
 
       setToast({
         type: "success",
-        text: `Downloading "${wp.title}" (${wp.resolution}) — Watermark-Free!`,
+        text: `Downloaded "${wp.title}" as ${chosenFormat.toUpperCase()} (${wp.resolution}) — Watermark-Free!`,
       });
     } catch {
       setToast({ type: "error", text: "Network error while preparing download." });
@@ -270,19 +349,32 @@ export default function WallpaperGalleryClient({ wallpapers, user, hasProAccess 
                       <span>{user ? "Upgrade to Pro to Download" : "Sign In / Unlock Pro"}</span>
                     </Link>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(wp)}
-                      disabled={downloadingId === wp.id}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F5C451] px-4 py-2.5 text-xs font-bold text-[#08090C] transition-all hover:bg-[#FFD46B] disabled:opacity-60"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>
-                        {downloadingId === wp.id
-                          ? "Preparing Clean File..."
-                          : `Download ${wp.fileFormat} (${wp.resolution})`}
-                      </span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={getFormat(wp)}
+                        onChange={(e) => setFormat(wp.id, e.target.value)}
+                        aria-label="Select Download Format"
+                        className="rounded-xl border border-white/15 bg-[#111319] px-2.5 py-2.5 text-xs font-bold text-white uppercase focus:border-[#F5C451] focus:outline-none"
+                      >
+                        <option value="webp">WEBP</option>
+                        <option value="png">PNG</option>
+                        <option value="jpg">JPG</option>
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(wp)}
+                        disabled={downloadingId === wp.id}
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#F5C451] px-4 py-2.5 text-xs font-bold text-[#08090C] transition-all hover:bg-[#FFD46B] disabled:opacity-60"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>
+                          {downloadingId === wp.id
+                            ? "Converting..."
+                            : `Download ${getFormat(wp).toUpperCase()}`}
+                        </span>
+                      </button>
+                    </div>
                   )}
                 </div>
               </article>
@@ -326,14 +418,32 @@ export default function WallpaperGalleryClient({ wallpapers, user, hasProAccess 
                   {activeWallpaper.aspectRatio}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleDownload(activeWallpaper)}
-                className="gold-glow inline-flex items-center gap-2 rounded-xl bg-[#F5C451] px-5 py-2.5 text-sm font-bold text-[#08090C] hover:bg-[#FFD46B]"
-              >
-                <Download className="h-4 w-4" />
-                <span>Download Watermark-Free</span>
-              </button>
+              <div className="flex items-center gap-2.5">
+                <select
+                  value={getFormat(activeWallpaper)}
+                  onChange={(e) => setFormat(activeWallpaper.id, e.target.value)}
+                  aria-label="Select Modal Download Format"
+                  className="rounded-xl border border-white/15 bg-[#111319] px-3 py-2.5 text-sm font-bold text-white uppercase focus:border-[#F5C451] focus:outline-none"
+                >
+                  <option value="webp">WEBP</option>
+                  <option value="png">PNG</option>
+                  <option value="jpg">JPG</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => handleDownload(activeWallpaper)}
+                  disabled={downloadingId === activeWallpaper.id}
+                  className="gold-glow inline-flex items-center gap-2 rounded-xl bg-[#F5C451] px-5 py-2.5 text-sm font-bold text-[#08090C] hover:bg-[#FFD46B] disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>
+                    {downloadingId === activeWallpaper.id
+                      ? "Preparing..."
+                      : `Download ${getFormat(activeWallpaper).toUpperCase()}`}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -8,7 +8,7 @@ const FOOTER_SECTIONS = {
     { name: "Android Apps", href: "/android-apps" },
     { name: "Windows Software", href: "/windows-software" },
     { name: "4K Wallpapers", href: "/wallpapers" },
-    { name: "Premium Products", href: "/premium-products" },
+    { name: "Premium Products", href: "/pricing" },
   ],
   company: [
     { name: "Pricing & Plans", href: "/pricing" },
@@ -124,7 +124,7 @@ export default function Footer() {
           <p>© 2026 GY HUB. All rights reserved.</p>
           <div className="flex items-center gap-2">
             <Mail className="h-3.5 w-3.5 text-[#F5C451]" />
-            <span>support@gyhub.in</span>
+            <span>gydev.support@gmail.com</span>
           </div>
         </div>
       </div>

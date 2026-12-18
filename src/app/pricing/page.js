@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Check, Crown, Sparkles, ShieldCheck, ArrowRight } from "lucide-react";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import ComingSoonOverlay from "@/components/pricing/ComingSoonOverlay";
 
 export const metadata = {
   title: "Membership & Pricing | GY HUB",
@@ -20,6 +21,7 @@ async function PricingContent() {
   ]);
 
   return (
+    <ComingSoonOverlay active={true}>
     <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="mx-auto max-w-3xl text-center">
@@ -136,6 +138,7 @@ async function PricingContent() {
         </span>
       </div>
     </div>
+    </ComingSoonOverlay>
   );
 }
 

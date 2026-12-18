@@ -39,6 +39,7 @@ export default function WallpapersManager({ initialWallpapers }) {
   const [status, setStatus] = useState("PUBLISHED");
 
   const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
   function handleDeviceChange(nextDevice) {
@@ -52,6 +53,38 @@ export default function WallpapersManager({ initialWallpapers }) {
     } else {
       setResolution("3840x2160");
       setAspectRatio("16:9");
+    }
+  }
+  async function handleFileSelect(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFeedback({ type: "", text: "" });
+    setUploading(true);
+
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setFeedback({ type: "error", text: data.error || "File upload failed." });
+        return;
+      }
+
+      setPreviewUrl(data.url);
+      setPrivateFileKey(data.fileKey);
+      if (data.dimensions) setResolution(data.dimensions);
+      setFeedback({ type: "success", text: "Wallpaper file uploaded! Now click Publish." });
+    } catch {
+      setFeedback({ type: "error", text: "Network error while uploading file." });
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -243,14 +276,32 @@ export default function WallpapersManager({ initialWallpapers }) {
 
             <div>
               <label className="block text-xs font-semibold text-[#9CA3AF] uppercase">
-                Preview Image URL (HTTPS) *
+                Select Wallpaper Photo (Device / Drive)
               </label>
               <input
-                type="url"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleFileSelect}
+                disabled={uploading}
+                className="mt-1.5 block w-full cursor-pointer rounded-xl border border-white/10 bg-[#111319] px-3 py-2 text-xs text-[#9CA3AF] file:mr-3 file:rounded-lg file:border-0 file:bg-[#F5C451] file:px-3.5 file:py-1.5 file:text-xs file:font-bold file:text-[#08090C] hover:file:bg-[#FFD46B] disabled:opacity-60"
+              />
+              {uploading && (
+                <p className="mt-1.5 text-xs font-medium text-[#F5C451]">
+                  Uploading wallpaper photo...
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#9CA3AF] uppercase">
+                Preview Image URL / Path *
+              </label>
+              <input
+                type="text"
                 required
                 value={previewUrl}
                 onChange={(e) => setPreviewUrl(e.target.value)}
-                placeholder="https://images.unsplash.com/..."
+                placeholder="/wallpapers/image.webp or https://..."
                 className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#111319] px-3.5 py-2.5 text-sm text-white focus:border-[#F5C451] focus:outline-none"
               />
             </div>
